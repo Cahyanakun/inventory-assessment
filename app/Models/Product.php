@@ -56,6 +56,11 @@ class Product extends Model
             ->withTimestamps();
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'sku';
+    }
+
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);

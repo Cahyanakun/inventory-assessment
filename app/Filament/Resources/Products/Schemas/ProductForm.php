@@ -13,6 +13,7 @@ class ProductForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
+            ->columns(3)
             ->components([
                 TextInput::make('sku')
                     ->required()
@@ -26,9 +27,6 @@ class ProductForm
 
                 TextInput::make('name')
                     ->required(),
-
-                Textarea::make('description')
-                    ->nullable(),
 
                 TextInput::make('unit_price')
                     ->required()
@@ -50,7 +48,14 @@ class ProductForm
                     ]),
 
                 Toggle::make('is_active')
-                    ->default(true),
+                    ->default(true)->extraFieldWrapperAttributes([
+                        'style' => 'margin-top: 36px;',
+                    ]),
+
+                Textarea::make('description')
+                    ->nullable()
+                    ->columnSpanFull(),
             ]);
+            
     }
 }

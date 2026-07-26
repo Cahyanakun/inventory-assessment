@@ -81,3 +81,38 @@ We implemented a **manual StreamedResponse CSV export** inside a custom Filament
 - **BR5 (Movement qty != 0)**: Enforced via form validation rules, as well as a model-level lifecycle `saving` hook throwing an exception.
 - **Auto-Pivot Update**: We implemented a `created` Eloquent listener on `StockMovement` to automatically adjust the pivot `quantity_on_hand` whenever stock is moved, guaranteeing the database state remains accurate at all times.
 
+## Section B
+
+### 1. Pivot Semantics for Transfer & Adjustment Movements
+Since the `stock_movements` table tracks log entries linked to a single target `warehouse_id`:
+- **`in` (Inbound)**: Increases the target warehouse's `quantity_on_hand` (quantity is positive).
+- **`out` (Outbound)**: Decreases the target warehouse's `quantity_on_hand` (quantity is negative; adding it to stock decrements it).
+- **`transfer` (Transfer Out)**: Since it represents stock leaving the source warehouse to be transferred elsewhere, it acts as an outbound move. The quantity is negative and decrements the source `warehouse_id` stock.
+- **`adjustment` (Stock Count Adjustment)**: A corrective count that can be either positive or negative. The quantity is added directly to the target warehouse's stock (safeguarded so it never drops below 0).
+
+### 2. User-ID-Based Rate Limiting Rationale
+We chose to rate-limit requests using the authenticated user's ID as the primary key rather than just the IP address:
+```php
+RateLimiter::for('api-v1', function (Request $request) {
+    return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+});
+```
+- **Why it matters**: If two separate clients or integrations connect from the same local office network (sharing the same external public NAT IP address), an IP-based rate limiter would pool their request counts. This would cause one integration's traffic to prematurely trigger rate limit blocks (HTTP 429) for other integrations. Keying by user ID isolates request quotas per API key/token.
+
+### 3. Sanctum Token Generation Page in Filament
+We built a custom Livewire-backed page (`ManageApiTokens`) inside the Filament admin sidebar.
+- **Why we chose this**: A dedicated page is extremely simple, clean, and highly secure. It allows administrators to generate a token with a description name, copies the plain-text token once via a success alert box (since hashes are saved in the database and cannot be read back later), lists active tokens with last-used/creation timestamps, and offers a secure "Revoke" button to cancel access key permissions.
+
+### 4. How to Run the Integration Client Script
+The standalone client script is written in zero-dependency PHP. Run it inside the docker container or on your host if PHP is installed:
+
+```bash
+# Run inside Docker app container (resolves base-url to internal nginx service name)
+docker compose exec app php scripts/integration_client.php --token="YOUR_SANCTUM_TOKEN" --base-url="http://nginx/api/v1"
+
+# Run on the host machine
+php scripts/integration_client.php --token="YOUR_SANCTUM_TOKEN" --base-url="http://localhost:8000/api/v1"
+```
+The script will fetch all products in the `finished_goods` category, pagination-traverse the catalog, record an outbound stock movement of 10 units (`quantity = -10`) from Warehouse 1 for each, log HTTP error details if a business rule (such as insufficient stock) fails, retry transient failures (HTTP 429/500), and print a final run summary.
+
+

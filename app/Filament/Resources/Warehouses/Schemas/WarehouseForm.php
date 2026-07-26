@@ -40,6 +40,8 @@ class WarehouseForm
                                 }
                             }
                         },
+                    ])->extraFieldWrapperAttributes([
+                        'style' => 'margin-top: 36px;',
                     ]),
             ]);
     }

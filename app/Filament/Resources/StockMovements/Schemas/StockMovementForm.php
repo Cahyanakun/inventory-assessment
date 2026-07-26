@@ -14,6 +14,7 @@ class StockMovementForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
+            ->columns(3)
             ->components([
                 Select::make('product_id')
                     ->label('Product')
@@ -82,13 +83,14 @@ class StockMovementForm
                 TextInput::make('reference_number')
                     ->nullable(),
 
-                Textarea::make('notes')
-                    ->nullable(),
-
                 TextInput::make('moved_by')
                     ->required()
                     // Default to currently authenticated user's name for convenience, with a fallback if none
                     ->default(fn () => auth()->user()?->name ?? 'System User'),
+
+                Textarea::make('notes')
+                    ->nullable()->columnSpanFull(),
+
             ]);
     }
 }
