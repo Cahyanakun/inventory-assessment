@@ -115,4 +115,52 @@ php scripts/integration_client.php --token="YOUR_SANCTUM_TOKEN" --base-url="http
 ```
 The script will fetch all products in the `finished_goods` category, pagination-traverse the catalog, record an outbound stock movement of 10 units (`quantity = -10`) from Warehouse 1 for each, log HTTP error details if a business rule (such as insufficient stock) fails, retry transient failures (HTTP 429/500), and print a final run summary.
 
+---
 
+## Section C — Livewire + Alpine.js Stock Adjustment Page
+
+**URL:** `http://localhost:8000/stock-adjustment`
+
+### Data Flow
+
+```
+User selects Product (wire:model.live → Livewire re-render)
+    → User selects Warehouse (wire:model.live → Livewire re-render)
+    → availableStock computed property re-queries product_warehouse pivot
+    → Alpine @entangle bridges qty ↔ $quantity (client-side instant update)
+    → Alpine +/- clamps qty between 1 and availableStock (no network round-trip)
+    → Alpine shows warning if qty > max (client-side guard)
+    → User fills reason and clicks Submit
+    → wire:click="submit" triggers Livewire request
+    → #[Validate] rules run server-side
+    → Business rule re-check: quantity vs availableStock (server-side guard)
+    → DB::transaction() creates StockMovement (type=adjustment, quantity=negative)
+    → Model boot `created` hook auto-updates product_warehouse.quantity_on_hand
+    → Form resets, $dispatch('stock-adjusted') → Alpine toast appears
+```
+
+### Design Decisions
+
+#### `@entangle` vs `wire:model` for Quantity Stepper
+
+We chose **`@entangle('quantity')`** so that Alpine's local `qty` variable is the source of truth for the +/- buttons. Each click updates `qty` instantly without a Livewire network round-trip, giving smooth UX. The value is synced back to Livewire's `$quantity` when the next Livewire request fires (e.g., on submit). Using plain `wire:model` directly on the input would trigger a Livewire request on every `@click` of the stepper buttons, causing noticeable latency.
+
+#### `<select>` vs Live Search-as-you-type for Product Selection
+
+We chose a simple **`<select wire:model.live="productId">`** populated from all active products. Rationale:
+- The product list is bounded (typically < 1000 items for an inventory system).
+- A `<select>` is more accessible by default (keyboard navigable, no custom JS needed).
+- A search-as-you-type field would require debounce, partial matching logic, and additional Livewire state — adding complexity without significant benefit for this scale.
+
+#### Authentication
+
+This app is **Filament-only** with no standalone web authentication. The stock adjustment route uses Laravel's default `auth` middleware which checks the `web` guard — the same guard Filament uses for its admin session. Any user who has logged in through `/admin` is automatically authenticated for `/stock-adjustment` without a separate login. To access the page without an active Filament session, navigate to `/admin` first and log in.
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `app/Livewire/StockAdjustmentManager.php` | Livewire component with validation, computed stock, and submit logic |
+| `resources/views/livewire/stock-adjustment-manager.blade.php` | Blade template: product/warehouse selects, Alpine stepper, toast, recent adjustments |
+| `resources/views/components/layouts/stock-adjustment.blade.php` | Standalone layout with nav and Livewire asset tags |
+| `routes/web.php` | `GET /stock-adjustment` route with `auth` middleware |
