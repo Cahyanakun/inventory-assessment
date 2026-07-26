@@ -56,3 +56,28 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Section A
+
+### 1. Capacity Utilization Assumptions
+For the `capacityUtilization()` method in the `Warehouse` model, we assumed a standard general-purpose inventory density of **1,000 kg per 1 cubic meter** (equivalent to 1 metric ton/m³).
+- **Formula**:
+  $$\text{Utilization \%} = \left( \frac{\sum (\text{Product Weight (kg)} \times \text{Quantity on Hand})}{\text{Warehouse Capacity } (m^3) \times 1,000} \right) \times 100$$
+- If the warehouse capacity is $\le 0$, the utilization is defined as `0.0%`.
+- This percentage is displayed as a badge in the dashboard widget (`TopWarehousesByUtilizationWidget`), highlighted in green ($<50\%$), orange ($50\% - 79\%$), or red ($\ge 80\%$) to indicate occupancy warning levels.
+
+### 2. CSV Export Implementation
+We implemented a **manual StreamedResponse CSV export** inside a custom Filament Table Header Action on the `StockMovementResource` list page.
+- **Why we chose this**:
+  - It has zero external package dependency conflicts, keeping the project light and secure.
+  - Performance: It uses database-level chunking (`chunk(100)`) and PHP streaming (`php://output`), meaning memory usage remains constant ($O(1)$) even for millions of records.
+  - Filters & sorting: It calls `$livewire->getFilteredTableQuery()` which ensures that if a user applies date range filters, movement types, or warehouse filters on the admin panel, the exported CSV exactly mirrors the filtered state shown on the screen.
+
+### 3. Business Rules Enforcement Details
+- **BR1 (SKU unique + immutable)**: Enforced via a `unique` rule on the creation form, turning the SKU field `disabled` and non-dehydrated on the Edit page, and adding an Eloquent `setSkuAttribute` mutator that throws an exception if an update modifies an existing record's SKU.
+- **BR2 (No deactivate with stock)**: Enforced via form-level validation on the toggle switch, as well as a model `updating` event hook to prevent any backend database bypass (defense-in-depth).
+- **BR3 (Transfer/Outbound qty <= available)**: Enforced via form validation rules that calculate requested change against pivot data, as well as model-level validation on `saving`.
+- **BR4 (Unit price >= 0)**: Enforced via form validation `minValue(0)` on the numeric input.
+- **BR5 (Movement qty != 0)**: Enforced via form validation rules, as well as a model-level lifecycle `saving` hook throwing an exception.
+- **Auto-Pivot Update**: We implemented a `created` Eloquent listener on `StockMovement` to automatically adjust the pivot `quantity_on_hand` whenever stock is moved, guaranteeing the database state remains accurate at all times.
+

@@ -27,6 +27,28 @@ class Product extends Model
         'is_active' => 'boolean',
     ];
 
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * SKU Mutator:
+     * - Force uppercase format on SKU set.
+     * - Enforce immutability: if the model already exists in the database ($this->exists),
+     *   throw an exception if the SKU is modified to a different value.
+     */
+    public function setSkuAttribute($value)
+    {
+        $normalizedSku = strtoupper($value);
+
+        if ($this->exists && $this->getOriginal('sku') !== $normalizedSku) {
+            throw new \InvalidArgumentException('SKU is immutable and cannot be changed after creation.');
+        }
+
+        $this->attributes['sku'] = $normalizedSku;
+    }
+
     public function warehouses(): BelongsToMany
     {
         return $this->belongsToMany(Warehouse::class, 'product_warehouse')
