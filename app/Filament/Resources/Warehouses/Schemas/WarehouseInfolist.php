@@ -25,7 +25,8 @@ class WarehouseInfolist
                         TextEntry::make('pivot.quantity_on_hand')
                             ->label('Quantity on Hand'),
                     ])
-                    ->columns(3),
+                    ->columns(3)
+                    ->columnSpanFull(),
             ]);
     }
 }

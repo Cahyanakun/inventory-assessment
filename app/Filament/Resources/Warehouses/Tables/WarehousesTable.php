@@ -31,7 +31,8 @@ class WarehousesTable
             ])
             ->filters([
                 TernaryFilter::make('is_active')
-                    ->label('Active Status'),
+                    ->label('Active Status')
+                    ->placeholder('All'),
             ])
             ->recordActions([
                 ViewAction::make(),

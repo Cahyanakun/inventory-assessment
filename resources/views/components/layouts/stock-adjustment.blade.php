@@ -8,7 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="bg-gray-50 text-gray-900 antialiased min-h-screen">
+<body class="font-sans bg-gray-50 text-gray-900 antialiased min-h-screen">
 
     <!-- Top Nav -->
     <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">

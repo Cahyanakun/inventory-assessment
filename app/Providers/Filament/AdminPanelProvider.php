@@ -29,7 +29,14 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Emerald,
+            ])
+            ->font('Poppins')
+            ->navigationItems([
+                \Filament\Navigation\NavigationItem::make('Stock Adjustment')
+                    ->url(url('/stock-adjustment'), shouldOpenInNewTab: true)
+                    ->icon('heroicon-o-adjustments-horizontal')
+                    ->sort(3),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

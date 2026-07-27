@@ -29,5 +29,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-v1', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        \App\Models\StockMovement::observe(\App\Observers\StockMovementObserver::class);
     }
 }
