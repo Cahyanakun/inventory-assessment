@@ -32,6 +32,15 @@ class Product extends Model
         return $query->where('is_active', true);
     }
 
+    protected static function booted()
+    {
+        static::deleting(function (Product $product) {
+            if ($product->stockMovements()->exists()) {
+                throw new \InvalidArgumentException('This product has existing stock movement history and cannot be deleted. Deactivate it instead.');
+            }
+        });
+    }
+
     /**
      * SKU Mutator:
      * - Force uppercase format on SKU set.

@@ -39,6 +39,15 @@ class Warehouse extends Model
                 }
             }
         });
+
+        static::deleting(function ($warehouse) {
+            $hasStockMovements = $warehouse->stockMovements()->exists();
+            $hasPivotRecords = $warehouse->products()->exists();
+
+            if ($hasStockMovements || $hasPivotRecords) {
+                throw new \InvalidArgumentException('This warehouse has existing stock movement history and/or product stock records and cannot be deleted. Deactivate it instead.');
+            }
+        });
     }
 
     public function scopeActive($query)

@@ -15,7 +15,21 @@ class EditWarehouse extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->before(function (\App\Models\Warehouse $record, DeleteAction $action) {
+                    $hasStockMovements = $record->stockMovements()->exists();
+                    $hasPivotRecords = $record->products()->exists();
+
+                    if ($hasStockMovements || $hasPivotRecords) {
+                        \Filament\Notifications\Notification::make()
+                            ->title('Cannot delete warehouse')
+                            ->body("This warehouse has existing stock movement history and/or product stock records and cannot be deleted. Deactivate it instead by setting 'Is Active' to off.")
+                            ->danger()
+                            ->send();
+
+                        $action->cancel();
+                    }
+                }),
         ];
     }
 }

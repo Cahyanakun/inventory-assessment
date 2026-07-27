@@ -81,6 +81,7 @@ docker compose exec app php artisan test
 - **BR4 (Unit price >= 0)**: Form validation `minValue(0)`.
 - **BR5 (Movement qty != 0)**: Validation rules and model-level lifecycle `saving` hook exception.
 - **Auto-Pivot Update**: Automatically adjusts pivot `quantity_on_hand` via `StockMovement` creation observer.
+- **Product & Warehouse Deletion Guards**: Blocks deletion of products or warehouses with existing transaction history (`stock_movements` or pivot records) to preserve audit trails. Users are guided to deactivate them (`is_active = false`) instead.
 
 ---
 

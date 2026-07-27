@@ -108,4 +108,92 @@ class InventoryBusinessRulesTest extends TestCase
             'moved_by' => 'Test Operator',
         ]);
     }
+
+    /**
+     * A product with existing stock movements cannot be deleted.
+     */
+    public function test_product_with_stock_movements_cannot_be_deleted(): void
+    {
+        $product = Product::factory()->create();
+        $warehouse = Warehouse::factory()->create();
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'warehouse_id' => $warehouse->id,
+            'movement_type' => 'in',
+            'quantity' => 10,
+            'moved_by' => 'Test Operator',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('This product has existing stock movement history and cannot be deleted. Deactivate it instead.');
+
+        $product->delete();
+    }
+
+    /**
+     * A product without stock movements can be deleted.
+     */
+    public function test_product_without_stock_movements_can_be_deleted(): void
+    {
+        $product = Product::factory()->create();
+
+        $product->delete();
+
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+    }
+
+    /**
+     * A warehouse with existing stock movements cannot be deleted.
+     */
+    public function test_warehouse_with_stock_movements_cannot_be_deleted(): void
+    {
+        $product = Product::factory()->create();
+        $warehouse = Warehouse::factory()->create();
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'warehouse_id' => $warehouse->id,
+            'movement_type' => 'in',
+            'quantity' => 10,
+            'moved_by' => 'Test Operator',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('This warehouse has existing stock movement history and/or product stock records and cannot be deleted. Deactivate it instead.');
+
+        $warehouse->delete();
+    }
+
+    /**
+     * A warehouse with active product stock records cannot be deleted.
+     */
+    public function test_warehouse_with_product_stock_records_cannot_be_deleted(): void
+    {
+        $product = Product::factory()->create();
+        $warehouse = Warehouse::factory()->create();
+
+        $warehouse->products()->attach($product->id, [
+            'quantity_on_hand' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('This warehouse has existing stock movement history and/or product stock records and cannot be deleted. Deactivate it instead.');
+
+        $warehouse->delete();
+    }
+
+    /**
+     * A warehouse without related records can be deleted.
+     */
+    public function test_warehouse_without_related_records_can_be_deleted(): void
+    {
+        $warehouse = Warehouse::factory()->create();
+
+        $warehouse->delete();
+
+        $this->assertDatabaseMissing('warehouses', ['id' => $warehouse->id]);
+    }
 }

@@ -40,7 +40,28 @@ class WarehousesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->before(function (\Illuminate\Database\Eloquent\Collection $records, DeleteBulkAction $action) {
+                            $blockedNames = [];
+                            foreach ($records as $record) {
+                                $hasStockMovements = $record->stockMovements()->exists();
+                                $hasPivotRecords = $record->products()->exists();
+
+                                if ($hasStockMovements || $hasPivotRecords) {
+                                    $blockedNames[] = $record->name;
+                                }
+                            }
+
+                            if (!empty($blockedNames)) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Cannot delete warehouses')
+                                    ->body("The following warehouses have existing stock movement history and/or product stock records and cannot be deleted: " . implode(', ', $blockedNames) . ". Deactivate them instead.")
+                                    ->danger()
+                                    ->send();
+
+                                $action->cancel();
+                            }
+                        }),
                 ]),
             ]);
     }

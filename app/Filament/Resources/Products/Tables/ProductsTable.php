@@ -53,7 +53,25 @@ class ProductsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->before(function (\Illuminate\Database\Eloquent\Collection $records, DeleteBulkAction $action) {
+                            $blockedSkus = [];
+                            foreach ($records as $record) {
+                                if ($record->stockMovements()->exists()) {
+                                    $blockedSkus[] = $record->sku;
+                                }
+                            }
+
+                            if (!empty($blockedSkus)) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Cannot delete products')
+                                    ->body("The following products have existing stock movement history and cannot be deleted: " . implode(', ', $blockedSkus) . ". Deactivate them instead.")
+                                    ->danger()
+                                    ->send();
+
+                                $action->cancel();
+                            }
+                        }),
                 ]),
             ]);
     }
