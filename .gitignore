@@ -25,3 +25,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Security & Deployment
+/deployment/.env.docker
+/deployment/.env
+/deployment/nginx/ssl/*.pem
+/deployment/nginx/ssl/*.crt
+/deployment/nginx/ssl/*.key
